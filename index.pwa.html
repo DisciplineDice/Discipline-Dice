@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Discipline Dice</title>
+<meta content="light dark" name="color-scheme"/>
+<style>
+  :root{
+    --grad-a:#ff7a1a;
+    --grad-b:#ff3f7a;
+    --grad-c:#7a4cff;
+    --grad-d:#2aa7ff;
+    --ink:#10121a;
+    --ink-soft:#444a57;
+    --card:#ffffffee;
+    --accent:#2aa7ff;
+    --success:#21b66f;
+    --danger:#ff5d5d;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    color:var(--ink);
+    background: radial-gradient(1200px 800px at 20% 0%,
+                 var(--grad-a), var(--grad-b) 40%, var(--grad-c) 70%, var(--grad-d) 100%);
+    display:flex; align-items:center; justify-content:center;
+    padding:24px;
+  }
+  .app{
+    width:min(760px,100%);
+    background:var(--card);
+    backdrop-filter: blur(6px);
+    border-radius:24px;
+    box-shadow:0 20px 40px #00000022;
+    padding: 18px 18px 28px;
+  }
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:10px; margin-bottom:10px;
+  }
+  .brand{ display:flex; align-items:center; gap:10px }
+  .brand img{ width:44px; height:44px; object-fit:contain; filter:drop-shadow(0 2px 4px #00000022) }
+  .brand h1{ margin:0; font-size: clamp(20px, 4vw, 26px) }
+  .streak{
+    display:flex; align-items:center; gap:8px; font-weight:800;
+    background:#fff; border:2px solid #edf1f7; padding:8px 12px; border-radius:12px;
+    box-shadow:0 6px 12px #00000010;
+  }
+  .streak small{ display:block; font-weight:600; color:var(--ink-soft); line-height:1 }
+  .tagline{ margin:.25rem 0 1rem; color:var(--ink-soft); text-align:center }
+
+  .controls{
+    display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
+    margin:6px 0 4px;
+  }
+  select{
+    padding:10px 12px; border-radius:12px; border:2px solid #e9edf5; background:#fff; font-weight:700;
+  }
+
+  .result{
+    min-height:64px;
+    font-size: clamp(22px, 4vw, 28px);
+    font-weight: 800;
+    margin: 12px auto 8px;
+    text-align:center;
+    transition: opacity .35s ease, transform .35s ease;
+  }
+  .muted{ color:var(--ink-soft); font-weight:600 }
+
+  .buttons{
+    display:flex; gap:12px; flex-wrap:wrap;
+    align-items:center; justify-content:center;
+    margin-top:14px;
+  }
+
+  button{
+    appearance:none; border:0; cursor:pointer;
+    padding:14px 20px; border-radius:14px;
+    font-size:16px; font-weight:700;
+    transition: transform .05s ease, background .2s ease, opacity .2s ease;
+    box-shadow: 0 8px 16px #00000014;
+  }
+  button:disabled{ opacity:.6; cursor:not-allowed }
+  .btn-roll{ background: var(--ink); color:#fff }
+  .controls .btn-roll{ font-size:18px; padding:16px 24px }
+  .btn-ghost{ background:#fff; color:var(--ink); border:2px solid #e9edf5 }
+  .btn-yes{ background: var(--success); color:#fff }
+  .btn-no{  background: var(--danger);  color:#fff }
+
+  .hidden{ display:none !important }
+
+  .confetti{ position: fixed; inset:0; pointer-events:none; overflow:hidden; }
+  .confetti i{
+    position:absolute; width:10px; height:18px; opacity:0;
+    transform: translateY(0) rotate(0deg);
+    animation: pop .9s ease forwards;
+  }
+  @keyframes pop{
+    0%{opacity:0; transform: translateY(0) rotate(0deg)}
+    10%{opacity:1}
+    100%{opacity:0; transform: translateY(-140px) rotate(240deg)}
+  }
+
+  /* Modal */
+  .modal{ position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+          background:#00000055; padding:24px; z-index:20 }
+  .sheet{
+    width:min(720px, 100%); background:#fff; border-radius:18px; padding:18px;
+    box-shadow:0 20px 50px #00000055;
+  }
+  .sheet h2{ margin:0 0 8px; }
+  .sheet .row{ display:flex; gap:10px; margin:10px 0; flex-wrap:wrap }
+  .sheet input[type="text"]{ flex:1; padding:12px 12px; border-radius:12px; border:2px solid #e6ebf3; font-size:15px }
+  .list{ margin: 8px 0 0; padding:0; list-style:none; max-height: 280px; overflow:auto }
+  .list li{ display:flex; align-items:center; justify-content:space-between; gap:10px;
+            padding:10px 12px; border:1px solid #eef2f8; border-radius:12px; margin-bottom:8px }
+  .list .text{ font-weight:600 }
+  .chip{ background:#f3f6fc; border:1px solid #e5ebf7; padding:6px 10px; border-radius:999px; font-size:13px }
+
+  .history-group{ margin:12px 0 16px; }
+  .history-date{ font-weight:800; margin:6px 0; color:#2e3444 }
+  .history-item{ display:flex; gap:8px; align-items:center; padding:8px 10px; border:1px solid #eef2f8; border-radius:10px; margin:6px 0 }
+  .history-item small{ color:#66708a }
+
+  .badges{ display:grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap:12px; margin-top:10px }
+  .badge{
+    background:#fff; border:2px solid #eef2f8; border-radius:14px; padding:12px; text-align:center;
+    box-shadow:0 8px 16px #0000000f;
+  }
+  .badge.locked{ opacity:.55; filter:grayscale(1) }
+  .badge .name{ font-weight:800; margin-top:4px }
+  .badge .desc{ color:#66708a; font-size:13px }
+
+  @media (max-width:480px){
+    .buttons{ gap:10px }
+    button{ width:100% }
+    .streak{ display:none }
+  }
+
+  .site-footer{
+    width:100%;
+    max-width: 980px;
+    margin: 10px auto 0;
+    padding: 10px 12px 24px;
+    text-align: center;
+    color: #e9edf5;
+  }
+  .site-footer details{
+    display:inline-block;
+    background: #ffffff22;
+    border: 1px solid #ffffff33;
+    border-radius: 12px;
+    padding: 10px 14px;
+    backdrop-filter: blur(3px);
+  }
+  .site-footer summary{
+    list-style: none;
+    cursor: pointer;
+    font-weight: 800;
+    letter-spacing: .2px;
+  }
+  .site-footer summary::-webkit-details-marker{
+    display:none;
+  }
+  .site-footer a{
+    color:#e9edf5;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .site-footer .dim{
+    color:#f5f7fbcc;
+    font-size: 14px;
+    margin: 6px 0 0;
+  }
+
+  .site-footer{
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    padding: 10px 0 14px;
+    text-align: center;
+    font-size: 14px;
+    color: #f5f7fbcc;
+    pointer-events: none; /* ensures footer doesn't block clicks on main content */
+  }
+  .site-footer a{
+    color:#f5f7fbcc;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    pointer-events: auto; /* restore clickability */
+  }
+
+  /* Centered, low-key footer at the very bottom */
+  .site-footer{
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: inline-flex;
+    gap: 14px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: #ffffff22; /* subtle translucent pill */
+    border: 1px solid #ffffff33;
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    color: #f2f5fb;
+    font-size: 14px;
+    line-height: 1.2;
+    max-width: calc(100% - 24px);
+    white-space: nowrap;
+  }
+  .site-footer a{ color:#f2f5fb; text-decoration: none; }
+  .site-footer .sep{ opacity:.6 }
+
+  /* --- Dark mode (auto, based on system preference) --- */
+  @media (prefers-color-scheme: dark){
+    :root{
+      --grad-a:#0e1726;
+      --grad-b:#172038;
+      --grad-c:#1b2a52;
+      --grad-d:#123a68;
+      --ink:#e9eef8;
+      --ink-soft:#b7c1d8;
+      --card:#0f1420cc;
+      --success:#2bd185;
+      --danger:#ff7b7b;
+    }
+    body{
+      background: radial-gradient(1200px 800px at 20% 0%,
+                   var(--grad-a), var(--grad-b) 40%, var(--grad-c) 70%, var(--grad-d) 100%);
+    }
+    .btn-ghost{ background:#0f1420; color:var(--ink); border:2px solid #2a3347 }
+    .btn-roll{ background:#0b0f18; color:#fff }
+    .list li{ background:#0f1420; border-color:#26314a }
+    .sheet{ background:#0f1420; }
+    .history-item{ background:#0f1420; border-color:#26314a }
+    .badge{ background:#0f1420; border-color:#26314a }
+    select{ background:#0f1420; color:var(--ink); border-color:#2a3347 }
+    .site-footer{
+      background:#ffffff14; border-color:#ffffff22; color:#e9eef8;
+    }
+    .site-footer a{ color:#e9eef8; }
+  }
+
+
+  
+  /* THEME OVERRIDES */
+  /* Base (Light) — readable by default */
+  :root{
+    --grad-a:#ff7a1a;
+    --grad-b:#ff3f7a;
+    --grad-c:#7a4cff;
+    --grad-d:#2aa7ff;
+    --ink:#10121a;        /* dark text */
+    --ink-soft:#444a57;   /* muted dark */
+    --card:#ffffffee;     /* light card */
+    --success:#21b66f;
+    --danger:#ff5d5d;
+    --border:#e9edf5;
+  }
+  /* Component defaults (Light) */
+  body[data-theme="light"] .btn-roll,
+  :root .btn-roll{ background:#10121a; color:#ffffff; }
+  body[data-theme="light"] .btn-ghost,
+  :root .btn-ghost{ background:#ffffff; color:#10121a; border:2px solid var(--border); }
+  body[data-theme="light"] select,
+  :root select{ background:#ffffff; color:#10121a; border:2px solid var(--border); }
+  body[data-theme="light"] .list li,
+  :root .list li{ background:#ffffff; border-color:#eef2f8; }
+  body[data-theme="light"] .sheet,
+  :root .sheet{ background:#ffffff; }
+  body[data-theme="light"] .history-item,
+  :root .history-item{ background:#ffffff; border-color:#eef2f8; }
+  body[data-theme="light"] .badge,
+  :root .badge{ background:#ffffff; border-color:#eef2f8; }
+  body[data-theme="light"] .site-footer,
+  :root .site-footer{ background:#ffffffcc; border-color:#e6ebf3; color:#1f2937; }
+  body[data-theme="light"] .site-footer a,
+  :root .site-footer a{ color:#111827; }
+  
+  /* Auto respects system preference unless user sets explicit theme */
+  @media (prefers-color-scheme: dark){
+    body[data-theme="auto"]{
+      --grad-a:#1a1440;
+      --grad-b:#3420a0;
+      --grad-c:#8a2be2;
+      --grad-d:#0ea5ff;
+      --ink:#eef2ff;        /* light text for dark bg */
+      --ink-soft:#c6d0f7;
+      --card:#0b0f22cc;
+      --success:#2bd185;
+      --danger:#ff7b7b;
+      --border:#2a3347;
+    }
+    body[data-theme="auto"] .btn-roll{ background:#0b0f18; color:#ffffff; }
+    body[data-theme="auto"] .btn-ghost{ background:#0f1420; color:var(--ink); border:2px solid var(--border); }
+    body[data-theme="auto"] select{ background:#0f1420; color:var(--ink); border:2px solid var(--border); }
+    body[data-theme="auto"] .list li{ background:#0f1420; border-color:#26314a; }
+    body[data-theme="auto"] .sheet{ background:#0f1420; }
+    body[data-theme="auto"] .history-item{ background:#0f1420; border-color:#26314a; }
+    body[data-theme="auto"] .badge{ background:#0f1420; border-color:#26314a; }
+    body[data-theme="auto"] .site-footer{ background:#ffffff14; border-color:#ffffff22; color:#e9eef8; }
+    body[data-theme="auto"] .site-footer a{ color:#e9eef8; }
+  }
+  /* Explicit Dark — same as auto dark, but forced */
+  body[data-theme="dark"]{
+    --grad-a:#1a1440;
+    --grad-b:#3420a0;
+    --grad-c:#8a2be2;
+    --grad-d:#0ea5ff;
+    --ink:#eef2ff;
+    --ink-soft:#c6d0f7;
+    --card:#0b0f22cc;
+    --success:#2bd185;
+    --danger:#ff7b7b;
+    --border:#2a3347;
+  }
+  body[data-theme="dark"] .btn-roll{ background:#0b0f18; color:#ffffff; }
+  body[data-theme="dark"] .btn-ghost{ background:#0f1420; color:var(--ink); border:2px solid var(--border); }
+  body[data-theme="dark"] select{ background:#0f1420; color:var(--ink); border:2px solid var(--border); }
+  body[data-theme="dark"] .list li{ background:#0f1420; border-color:#26314a; }
+  body[data-theme="dark"] .sheet{ background:#0f1420; }
+  body[data-theme="dark"] .history-item{ background:#0f1420; border-color:#26314a; }
+  body[data-theme="dark"] .badge{ background:#0f1420; border-color:#26314a; }
+  body[data-theme="dark"] .site-footer{ background:#ffffff14; border-color:#ffffff22; color:#e9eef8; }
+  body[data-theme="dark"] .site-footer a{ color:#e9eef8; }
+
+  /* Settings panel theme adjustments */
+  body[data-theme="light"] .settings-panel,
+  :root .settings-panel{
+    background:#ffffff;
+    color:#10121a;
+    border:2px solid var(--border);
+  }
+  body[data-theme="auto"] .settings-panel{
+    background:var(--card);
+    color:var(--ink);
+    border:2px solid var(--border);
+  }
+  body[data-theme="dark"] .settings-panel{
+    background:var(--card);
+    color:var(--ink);
+    border:2px solid var(--border);
+  }
+  body[data-theme="auto"] @media (prefers-color-scheme: dark){
+    .settings-panel{
+      background:var(--card);
+      color:var(--ink);
+      border:2px solid var(--border);
+    }
+  }
+
+
+  /* --- Dark mode Settings/Modal contrast patch --- */
+  @media (prefers-color-scheme: dark){
+    body[data-theme="auto"] .sheet{ background:#0f1420 !important; color:var(--ink) !important; }
+    body[data-theme="auto"] .sheet *{ color:var(--ink); }
+    body[data-theme="auto"] .chip{ background:#121a2c; border-color:#2a3347; color:var(--ink-soft); }
+    body[data-theme="auto"] input[type="text"]{ background:#0f1420; color:var(--ink); border-color:#2a3347; }
+    body[data-theme="auto"] label{ color:var(--ink); }
+  }
+  body[data-theme="dark"] .sheet{ background:#0f1420 !important; color:var(--ink) !important; }
+  body[data-theme="dark"] .sheet *{ color:var(--ink); }
+  body[data-theme="dark"] .chip{ background:#121a2c; border-color:#2a3347; color:var(--ink-soft); }
+  body[data-theme="dark"] input[type="text"]{ background:#0f1420; color:var(--ink); border-color:#2a3347; }
+  body[data-theme="dark"] label{ color:var(--ink); }
+
+
+  /* Dark theme streak pill contrast */
+  @media (prefers-color-scheme: dark){
+    body[data-theme="auto"] .streak{ background:#0f1420; border-color:#2a3347; }
+    body[data-theme="auto"] .streak *{ color:var(--ink); }
+  }
+  body[data-theme="dark"] .streak{ background:#0f1420; border-color:#2a3347; }
+  body[data-theme="dark"] .streak *{ color:var(--ink); }
+
+
+  body[data-theme="dark"] .streak small,
+  @media (prefers-color-scheme: dark){
+    body[data-theme="auto"] .streak small
+  }{
+    color: var(--ink);
+    opacity: 0.9;
+  }
+
+</style>
+<link href="manifest.webmanifest" rel="manifest"/><meta content="#0b0f18" name="theme-color"/><meta content="yes" name="apple-mobile-web-app-capable"/><meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/><link href="icons/icon-180.png" rel="apple-touch-icon"/></head>
+<body data-theme="auto">
+<main class="app" role="main">
+<div class="topbar">
+<div class="brand">
+<img alt="Discipline Dice logo" src="logo.png"/>
+<div>
+<h1>Discipline Dice</h1>
+<div class="tagline">Roll for a quick challenge. Do it. Repeat.</div>
+</div>
+</div>
+<div class="streak" title="Daily streak">
+<div>🔥</div>
+<div>
+<div id="streakCount">0</div>
+<small>day streak</small>
+</div>
+</div>
+</div>
+<div class="controls">
+<label for="category" style="font-weight:800">Category:</label>
+<select aria-label="Task category" id="category">
+<option value="all">All</option>
+<option value="fitness">Fitness 🏋️</option>
+<option value="mindfulness">Mindfulness 🧘</option>
+<option value="productivity">Productivity 📂</option>
+</select>
+<button aria-label="Roll the dice" class="btn-roll" id="rollBtn">🎲 Roll</button>
+<button aria-label="Random encouragement" class="btn-ghost" id="surpriseBtn">✨ Inspire me</button>
+<button aria-label="Manage tasks" class="btn-ghost" id="manageBtn">📝 Tasks</button>
+</div>
+<div class="result muted" id="result">Ready when you are.</div>
+<div class="buttons" id="idleButtons">
+<button class="btn-ghost" id="historyBtn">📅 History</button>
+<button class="btn-ghost" id="badgesBtn">🏅 Badges</button>
+<button class="btn-ghost" id="settingsBtn">⚙️ Settings</button>
+</div>
+<div class="buttons hidden" id="afterButtons">
+<button class="btn-yes" id="didItBtn">✅ I did it</button>
+<button class="btn-no" id="notYetBtn">🙃 Not this time</button>
+<button class="btn-ghost" id="rollAgainBtn">↻ Roll again</button>
+</div>
+</main>
+<div aria-hidden="true" class="confetti hidden" id="confetti"></div>
+<!-- Task Manager Modal -->
+<div aria-labelledby="tmTitle" aria-modal="true" class="modal hidden" id="taskModal" role="dialog">
+<div class="sheet">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+<h2 id="tmTitle">Task Manager</h2>
+<button class="btn-ghost" id="closeTasks">Close</button>
+</div>
+<p style="margin:6px 0 8px; color:#566076">Add, remove, and save your own challenges. They’re stored on this device.</p>
+<div class="row">
+<input id="newTaskInput" placeholder="e.g., 📵 15 minutes without phone" type="text"/>
+<select id="newTaskCategory">
+<option value="fitness">Fitness 🏋️</option>
+<option value="mindfulness">Mindfulness 🧘</option>
+<option value="productivity">Productivity 📂</option>
+</select>
+<button class="btn-roll" id="addTaskBtn">Add</button>
+</div>
+<ul class="list" id="taskList"></ul>
+<div class="row" id="brandAssetsRow" style="align-items:center">
+<div style="font-weight:800;">Brand assets</div>
+<a class="chip" href="logo.pdf" target="_blank">Open logo (PDF)</a>
+</div>
+<div class="row" style="justify-content:space-between">
+<button class="btn-ghost" id="resetDefaults">Reset to defaults</button>
+<div class="chip"><span id="taskCount">0</span> tasks</div>
+</div>
+</div>
+</div>
+<!-- History Modal -->
+<div aria-labelledby="histTitle" aria-modal="true" class="modal hidden" id="historyModal" role="dialog">
+<div class="sheet">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+<h2 id="histTitle">History</h2>
+<button class="btn-ghost" id="closeHistory">Close</button>
+</div>
+<div id="historyContent"></div>
+</div>
+</div>
+<!-- Badges Modal -->
+<div aria-labelledby="badgesTitle" aria-modal="true" class="modal hidden" id="badgesModal" role="dialog">
+<div class="sheet">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+<h2 id="badgesTitle">Badges</h2>
+<button class="btn-ghost" id="closeBadges">Close</button>
+</div>
+<div class="badges" id="badgesGrid"></div>
+</div>
+</div>
+<!-- Settings Modal -->
+<div aria-labelledby="settingsTitle" aria-modal="true" class="modal hidden" id="settingsModal" role="dialog">
+<div class="sheet">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+<h2 id="settingsTitle">Settings</h2>
+<button class="btn-ghost" id="closeSettings">Close</button>
+</div>
+<div class="row" style="align-items:center">
+<div style="font-weight:800;">Theme</div>
+<div style="display:flex; gap:8px; flex-wrap:wrap">
+<label><input checked="" name="theme" type="radio" value="auto"/> Auto</label>
+<label><input name="theme" type="radio" value="light"/> Light</label>
+<label><input name="theme" type="radio" value="dark"/> Dark</label>
+</div>
+</div>
+<div class="row" style="align-items:center">
+<div style="font-weight:800;">Notifications</div>
+<div class="chip">Requires hosting (web push). For now, add a daily reminder in your calendar.</div>
+</div>
+<div class="row" style="align-items:center">
+<div style="font-weight:800;">Confetti</div>
+<label><input checked="" id="confettiToggle" type="checkbox"/> Enable confetti on success</label>
+</div>
+<div class="row" style="justify-content:space-between">
+<button class="btn-no" id="resetDataBtn">Reset all data</button>
+<div class="chip">Data saved on this device</div>
+</div>
+</div>
+</div>
+<script>
+  // ---------- Defaults (with categories) ----------
+  const DEFAULT_TASKS = [
+    { text:"💪 10 pushups", category:"fitness" },
+    { text:"🏋️ 15 squats", category:"fitness" },
+    { text:"🤸 20 jumping jacks", category:"fitness" },
+    { text:"🧘 1 minute meditation", category:"mindfulness" },
+    { text:"✍️ Write 3 things you’re grateful for", category:"mindfulness" },
+    { text:"💧 Drink a glass of water", category:"mindfulness" },
+    { text:"📖 Read 5 pages of a book", category:"productivity" },
+    { text:"🗂 5-minute desk tidy", category:"productivity" },
+    { text:"🚶 5-minute walk", category:"productivity" },
+    { text:"💬 Send a kind message to a friend", category:"productivity" }
+  ];
+  const QUOTES = [
+    "Small wins, big momentum.",
+    "Done beats perfect.",
+    "You’re one roll away from progress.",
+    "Tiny actions compound into change.",
+    "Discipline is a muscle—let’s train it."
+  ];
+
+  // ---------- Keys ----------
+  const KEY_TASKS = "dd_tasks_v2";   // v2 to migrate to object format
+  const KEY_STREAK = "dd_streak";
+  const KEY_LASTDATE = "dd_lastDate";
+  const KEY_HISTORY = "dd_history";  // array of {date, text, category, timeISO}
+  const KEY_BADGES = "dd_badges";    // array of {id, name, desc, unlockedAt}
+
+  // ---------- Elements ----------
+  const resultEl = document.getElementById("result");
+  const confettiEl = document.getElementById("confetti");
+  const idleButtons = document.getElementById("idleButtons");
+  const afterButtons = document.getElementById("afterButtons");
+  const rollBtn = document.getElementById("rollBtn");
+  const surpriseBtn = document.getElementById("surpriseBtn");
+  const manageBtn = document.getElementById("manageBtn");
+  const didItBtn = document.getElementById("didItBtn");
+  const notYetBtn = document.getElementById("notYetBtn");
+  const rollAgainBtn = document.getElementById("rollAgainBtn");
+  const streakCountEl = document.getElementById("streakCount");
+
+  const categorySel = document.getElementById("category");
+  const historyBtn = document.getElementById("historyBtn");
+  const badgesBtn = document.getElementById("badgesBtn");
+
+  // Task modal
+  const taskModal = document.getElementById("taskModal");
+  const closeTasks = document.getElementById("closeTasks");
+  const taskList = document.getElementById("taskList");
+  const newTaskInput = document.getElementById("newTaskInput");
+  const newTaskCategory = document.getElementById("newTaskCategory");
+  const addTaskBtn = document.getElementById("addTaskBtn");
+  const resetDefaultsBtn = document.getElementById("resetDefaults");
+  const taskCount = document.getElementById("taskCount");
+
+  // History modal
+  const historyModal = document.getElementById("historyModal");
+  const closeHistory = document.getElementById("closeHistory");
+  const historyContent = document.getElementById("historyContent");
+
+  // Badges modal
+  const badgesModal = document.getElementById("badgesModal");
+  const closeBadges = document.getElementById("closeBadges");
+  const badgesGrid = document.getElementById("badgesGrid");
+
+  // ---------- State ----------
+  let tasks = loadTasks();
+  let currentRolled = null;
+
+  // ---------- Utils ----------
+  const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+  const todayStr = () => {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth()+1).padStart(2,'0');
+    const dd = String(d.getDate()).padStart(2,'0');
+    return `${yyyy}-${mm}-${dd}`;
+  };
+  function toTimeString(d){
+    const hh = String(d.getHours()).padStart(2,'0');
+    const mm = String(d.getMinutes()).padStart(2,'0');
+    return `${hh}:${mm}`;
+  }
+
+  function loadTasks(){
+    try{
+      const raw = localStorage.getItem(KEY_TASKS);
+      if (!raw){
+        // try to migrate from older format (array of strings)
+        const older = localStorage.getItem("dd_tasks");
+        if (older){
+          const arr = JSON.parse(older);
+          const migrated = arr.map(t => ({ text: String(t), category: "productivity" }));
+          localStorage.setItem(KEY_TASKS, JSON.stringify(migrated));
+          return migrated;
+        }
+        return DEFAULT_TASKS.slice();
+      }
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed) || parsed.length === 0){ return DEFAULT_TASKS.slice(); }
+      // Ensure object shape
+      return parsed.map(t => typeof t === "string" ? { text:t, category:"productivity" } : t);
+    }catch(e){ return DEFAULT_TASKS.slice(); }
+  }
+  function saveTasks(arr){
+    tasks = arr.slice();
+    localStorage.setItem(KEY_TASKS, JSON.stringify(tasks));
+    renderTaskList();
+  }
+
+  function getStreak(){
+    const s = parseInt(localStorage.getItem(KEY_STREAK) || "0", 10);
+    return isNaN(s) ? 0 : s;
+  }
+  function setStreak(n){
+    localStorage.setItem(KEY_STREAK, String(n));
+    streakCountEl.textContent = n;
+  }
+  function updateStreakOnCompletion(){
+    const last = localStorage.getItem(KEY_LASTDATE);
+    const t = todayStr();
+    if (!last){
+      setStreak(1);
+      localStorage.setItem(KEY_LASTDATE, t);
+      return;
+    }
+    const lastDate = new Date(last+"T00:00:00");
+    const nowDate = new Date(t+"T00:00:00");
+    const diffDays = Math.round((nowDate - lastDate)/86400000);
+    if (diffDays === 0){
+      setStreak(getStreak());
+    } else if (diffDays === 1){
+      setStreak(getStreak()+1);
+      localStorage.setItem(KEY_LASTDATE, t);
+    } else {
+      setStreak(1);
+      localStorage.setItem(KEY_LASTDATE, t);
+    }
+  }
+
+  // ---------- Rolling ----------
+  function setIdle(message = "Ready when you are.") {
+    resultEl.textContent = message;
+    resultEl.classList.add("muted");
+    idleButtons.classList.remove("hidden");
+    afterButtons.classList.add("hidden");
+    rollBtn.disabled = false;
+    currentRolled = null;
+  }
+  function setAfterRoll(taskObj) {
+    resultEl.textContent = "✅ " + taskObj.text + "  (" + prettyCategory(taskObj.category) + ")";
+    resultEl.classList.remove("muted");
+    idleButtons.classList.add("hidden");
+    afterButtons.classList.remove("hidden");
+    currentRolled = taskObj;
+  }
+  function showRolling() {
+    resultEl.textContent = "🎲 Rolling…";
+    resultEl.classList.remove("muted");
+  }
+  function confettiBurst() {
+    confettiEl.innerHTML = "";
+    confettiEl.classList.remove("hidden");
+    const pieces = 36;
+    for (let i=0; i<pieces; i++){
+      const bit = document.createElement("i");
+      bit.style.left = Math.random()*100 + "%";
+      bit.style.bottom = "0px";
+      bit.style.background = `hsl(${Math.random()*360}, 90%, 60%)`;
+      bit.style.transform = `translateY(0) rotate(${Math.random()*180}deg)`;
+      bit.style.animationDelay = (Math.random()*0.25) + "s";
+      confettiEl.appendChild(bit);
+    }
+    setTimeout(()=> confettiEl.classList.add("hidden"), 1100);
+  }
+
+  function availableTasks(){
+    const cat = categorySel.value;
+    if (cat === "all") return tasks;
+    return tasks.filter(t => t.category === cat);
+  }
+
+  function rollDice() {
+    const pool = availableTasks();
+    if (!pool.length){
+      resultEl.textContent = "No tasks in this category yet. Add some in Tasks.";
+      return;
+    }
+    rollBtn.disabled = true;
+    showRolling();
+    let ticks = 0;
+    const ticker = setInterval(()=>{
+      const temp = pool[Math.floor(Math.random()*pool.length)];
+      resultEl.textContent = "🎲 " + temp.text;
+      ticks++;
+      if (ticks > 10){
+        clearInterval(ticker);
+        const finalTask = pool[Math.floor(Math.random()*pool.length)];
+        setAfterRoll(finalTask);
+      }
+    }, 90);
+  }
+
+  // ---------- History ----------
+  function addToHistory(taskObj){
+    const raw = localStorage.getItem(KEY_HISTORY);
+    const arr = raw ? JSON.parse(raw) : [];
+    const now = new Date();
+    arr.push({
+      date: todayStr(),
+      text: taskObj.text,
+      category: taskObj.category,
+      timeISO: now.toISOString()
+    });
+    localStorage.setItem(KEY_HISTORY, JSON.stringify(arr));
+  }
+
+  function groupHistoryByDate(){
+    const raw = localStorage.getItem(KEY_HISTORY);
+    const arr = raw ? JSON.parse(raw) : [];
+    // most recent first
+    arr.sort((a,b)=> new Date(b.timeISO) - new Date(a.timeISO));
+    const map = {};
+    for (const item of arr){
+      map[item.date] = map[item.date] || [];
+      map[item.date].push(item);
+    }
+    const groups = Object.keys(map).sort((a,b)=> new Date(b) - new Date(a)).map(d => ({ date:d, items:map[d] }));
+    return groups;
+  }
+
+  function renderHistory(){
+    const groups = groupHistoryByDate();
+    historyContent.innerHTML = "";
+    if (!groups.length){
+      historyContent.innerHTML = "<p class='muted'>No history yet. Complete a task to see it here.</p>";
+      return;
+    }
+    groups.forEach(g => {
+      const wrap = document.createElement("div");
+      wrap.className = "history-group";
+      const title = document.createElement("div");
+      title.className = "history-date";
+      title.textContent = g.date;
+      wrap.appendChild(title);
+      g.items.forEach(it => {
+        const row = document.createElement("div");
+        row.className = "history-item";
+        const time = new Date(it.timeISO);
+        row.innerHTML = `<span>${it.text}</span>
+                         <small>${prettyCategory(it.category)} • ${time.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</small>`;
+        wrap.appendChild(row);
+      });
+      historyContent.appendChild(wrap);
+    });
+  }
+
+  // ---------- Badges ----------
+  const BADGE_DEFS = [
+    { id:"streak3", name:"3-Day Streak", desc:"Complete a task 3 days in a row" },
+    { id:"total10", name:"10 Tasks", desc:"Complete 10 total tasks" },
+    { id:"fit5", name:"Fitness 5", desc:"Complete 5 fitness tasks" },
+    { id:"mind5", name:"Mindfulness 5", desc:"Complete 5 mindfulness tasks" },
+    { id:"prod5", name:"Productivity 5", desc:"Complete 5 productivity tasks" }
+  ];
+
+  function loadBadges(){ try{ return JSON.parse(localStorage.getItem(KEY_BADGES)||"[]"); }catch(e){ return []; } }
+  function saveBadges(list){ localStorage.setItem(KEY_BADGES, JSON.stringify(list)); }
+  function getBadgeState(){
+    const unlocked = new Set(loadBadges().map(b => b.id));
+    return BADGE_DEFS.map(def => ({
+      ...def,
+      unlocked: unlocked.has(def.id),
+      unlockedAt: unlocked.has(def.id) ? loadBadges().find(b=>b.id===def.id).unlockedAt : null
+    }));
+  }
+  function unlockBadge(badgeId){
+    const list = loadBadges();
+    if (list.find(b => b.id === badgeId)) return;
+    list.push({ id: badgeId, unlockedAt: new Date().toISOString() });
+    saveBadges(list);
+  }
+  function renderBadges(){
+    const state = getBadgeState();
+    badgesGrid.innerHTML = "";
+    state.forEach(b => {
+      const card = document.createElement("div");
+      card.className = "badge" + (b.unlocked ? "" : " locked");
+      card.innerHTML = `<div style="font-size:28px">🏅</div>
+                        <div class="name">${b.name}</div>
+                        <div class="desc">${b.desc}</div>`;
+      badgesGrid.appendChild(card);
+    });
+  }
+
+  function recomputeBadges(){
+    // compute totals from history
+    const raw = localStorage.getItem(KEY_HISTORY);
+    const arr = raw ? JSON.parse(raw) : [];
+    const total = arr.length;
+    const fit = arr.filter(i=>i.category==="fitness").length;
+    const mind = arr.filter(i=>i.category==="mindfulness").length;
+    const prod = arr.filter(i=>i.category==="productivity").length;
+    if (total >= 10) unlockBadge("total10");
+    if (fit >= 5) unlockBadge("fit5");
+    if (mind >= 5) unlockBadge("mind5");
+    if (prod >= 5) unlockBadge("prod5");
+    if (getStreak() >= 3) unlockBadge("streak3");
+  }
+
+  // ---------- Pretty helpers ----------
+  function prettyCategory(c){
+    if (c === "fitness") return "Fitness";
+    if (c === "mindfulness") return "Mindfulness";
+    if (c === "productivity") return "Productivity";
+    return c;
+  }
+
+  // ---------- Task Manager ----------
+  function renderTaskList(){
+    taskList.innerHTML = "";
+    tasks.forEach((t, idx)=>{
+      const li = document.createElement("li");
+      const span = document.createElement("span");
+      span.textContent = `${t.text}  •  ${prettyCategory(t.category)}`;
+      span.className = "text";
+      const del = document.createElement("button");
+      del.className = "btn-no";
+      del.textContent = "Delete";
+      del.addEventListener("click", ()=>{
+        const next = tasks.slice(0, idx).concat(tasks.slice(idx+1));
+        saveTasks(next);
+      });
+      li.appendChild(span);
+      li.appendChild(del);
+      taskList.appendChild(li);
+    });
+    taskCount.textContent = tasks.length;
+  }
+  function openTaskManager(){
+    renderTaskList();
+    taskModal.classList.remove("hidden");
+    newTaskInput.focus();
+  }
+  function closeTaskManager(){
+    taskModal.classList.add("hidden");
+  }
+
+  // ---------- Events ----------
+  rollBtn.addEventListener("click", rollDice);
+  surpriseBtn.addEventListener("click", ()=> setIdle(pick(QUOTES)));
+  manageBtn.addEventListener("click", openTaskManager);
+  didItBtn.addEventListener("click", ()=>{
+    if (!currentRolled) { setIdle(); return; }
+    // streak + history + badges
+    updateStreakOnCompletion();
+    addToHistory(currentRolled);
+    recomputeBadges();
+    resultEl.textContent = "🎉 Nice work! Keep the streak alive.";
+    if (typeof maybeConfetti === "function" ? maybeConfetti() : true) { confettiBurst(); }
+    afterButtons.classList.add("hidden");
+    setTimeout(()=> setIdle(pick(QUOTES)), 1200);
+  });
+  notYetBtn.addEventListener("click", ()=> setIdle("All good. Ready for another roll?"));
+  rollAgainBtn.addEventListener("click", rollDice);
+
+  categorySel.addEventListener("change", ()=> setIdle());
+
+  // Task modal
+  const onModalClick = (modalEl, e)=>{ if(e.target === modalEl) modalEl.classList.add("hidden"); };
+  taskModal.addEventListener("click", (e)=> onModalClick(taskModal, e));
+  closeTasks.addEventListener("click", closeTaskManager);
+
+  addTaskBtn.addEventListener("click", ()=>{
+    const val = newTaskInput.value.trim();
+    const cat = newTaskCategory.value;
+    if (!val) return;
+    saveTasks([...tasks, { text: val, category: cat } ]);
+    newTaskInput.value = "";
+    newTaskInput.focus();
+  });
+  newTaskInput.addEventListener("keydown", (e)=>{ if (e.key === "Enter") addTaskBtn.click(); });
+  resetDefaultsBtn.addEventListener("click", ()=> saveTasks(DEFAULT_TASKS));
+
+  // History modal
+  historyBtn.addEventListener("click", ()=>{ renderHistory(); historyModal.classList.remove("hidden"); });
+  closeHistory.addEventListener("click", ()=> historyModal.classList.add("hidden"));
+  historyModal.addEventListener("click", (e)=> onModalClick(historyModal, e));
+
+  // Badges modal
+  badgesBtn.addEventListener("click", ()=>{ renderBadges(); badgesModal.classList.remove("hidden"); });
+  closeBadges.addEventListener("click", ()=> badgesModal.classList.add("hidden"));
+  badgesModal.addEventListener("click", (e)=> onModalClick(badgesModal, e));
+
+  // ---------- Init ----------
+  setIdle();
+  renderTaskList();
+  setStreak(getStreak());
+  recomputeBadges();
+
+  /* Settings logic */
+  const settingsBtn = document.getElementById("settingsBtn");
+  const settingsModal = document.getElementById("settingsModal");
+  const closeSettings = document.getElementById("closeSettings");
+  const themeRadios = () => Array.from(document.querySelectorAll('input[name="theme"]'));
+  const confettiToggle = document.getElementById("confettiToggle");
+  const resetDataBtn = document.getElementById("resetDataBtn");
+
+  const KEY_THEME = "dd_theme"; // 'auto' | 'light' | 'dark'
+  const KEY_CONFETTI = "dd_confetti"; // 'on' | 'off'
+
+  function applyThemeFromStorage(){
+    const t = localStorage.getItem(KEY_THEME) || "auto";
+    document.body.dataset.theme = t;
+    themeRadios().forEach(r => r.checked = (r.value === t));
+  }
+
+  function initConfettiToggle(){
+    const v = localStorage.getItem(KEY_CONFETTI) || "on";
+    confettiToggle.checked = (v === "on");
+  }
+
+  function maybeConfetti(){
+    return confettiToggle.checked && (localStorage.getItem(KEY_CONFETTI) || "on") === "on";
+  }
+
+  settingsBtn.addEventListener("click", ()=>{
+    applyThemeFromStorage();
+    initConfettiToggle();
+    settingsModal.classList.remove("hidden");
+  });
+  closeSettings.addEventListener("click", ()=> settingsModal.classList.add("hidden"));
+  settingsModal.addEventListener("click", (e)=>{ if(e.target === settingsModal) settingsModal.classList.add("hidden"); });
+
+  themeRadios().forEach(r => r.addEventListener("change", ()=>{
+    localStorage.setItem(KEY_THEME, r.value);
+    applyThemeFromStorage();
+  }));
+
+  confettiToggle.addEventListener("change", ()=>{
+    localStorage.setItem(KEY_CONFETTI, confettiToggle.checked ? "on" : "off");
+  });
+
+  resetDataBtn.addEventListener("click", ()=>{
+    if (!confirm("Reset all local data? This will clear tasks, streak, history, and badges.")) return;
+    localStorage.removeItem(KEY_TASKS);
+    localStorage.removeItem(KEY_STREAK);
+    localStorage.removeItem(KEY_LASTDATE);
+    localStorage.removeItem(KEY_HISTORY);
+    localStorage.removeItem(KEY_BADGES);
+    localStorage.removeItem(KEY_THEME);
+    localStorage.removeItem(KEY_CONFETTI);
+    tasks = DEFAULT_TASKS.slice();
+    saveTasks(tasks);
+    setStreak(0);
+    setIdle("Ready when you are.");
+    renderHistory();
+    renderBadges();
+    applyThemeFromStorage();
+  });
+
+  // initial apply
+  applyThemeFromStorage();
+
+</script>
+<footer class="site-footer" role="contentinfo">
+<a href="https://www.instagram.com/disciplinediceapp?igsh=MXVmb2RjdDZkZzJlMA%3D%3D" rel="noopener" target="_blank">📸 @DisciplineDiceApp</a>
+<span class="sep">•</span>
+<a href="tel:+18015578348">📞 (801) 557-8348</a>
+<span class="sep">•</span>
+<span>🇺🇸 Made in the USA</span>
+</footer>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('SW registration failed:', err);
+    });
+  });
+}
+</script></body>
+</html>
